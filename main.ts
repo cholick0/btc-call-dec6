@@ -10,12 +10,15 @@ import { join } from "node:path";
 // $40,833 intraday low, with the Dec 5 close at $45,028. A flush that
 // deep usually ends in short-covering, but the Dec 5 close becomes a
 // breakeven shelf where trapped buyers sell, capping the bounce.
-const CALL_PRICE_USD = 44_900;
+// Recheck at 08:13 UTC: spot $43,902, no new low — the bounce case
+// holds, so the call is refined to sit on that shelf itself.
+const SPOT_REF_USD = 43_902;
+const CALL_PRICE_USD = 45_200;
 const ENTRY =
   `BTC at 00:00 UTC on 8 December 2026: $${CALL_PRICE_USD.toLocaleString("en-US")}. ` +
-  "The $40,833 flush low marks spent forced selling, so short-covering " +
-  "lifts price about 2%, while sellers at the $45,028 Dec 5 close cap " +
-  "the bounce.";
+  "The $40,833 flush low spent the forced sellers, so short-covering " +
+  "lifts BTC about 3%, but buyers trapped at the $45,028 Dec 5 close " +
+  "sell at breakeven and pin price to that shelf.";
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "/output";
 
@@ -36,6 +39,17 @@ if (!/\$\d{2},\d{3}/.test(text)) {
 }
 if (text.includes("\n")) {
   throw new Error("entry must be a single line");
+}
+// The reasoning claims a bounce of about 3% to the breakeven shelf;
+// verify the called number really implies that move from spot.
+const impliedMovePct = ((CALL_PRICE_USD - SPOT_REF_USD) / SPOT_REF_USD) * 100;
+if (impliedMovePct < 2.5 || impliedMovePct > 3.5) {
+  throw new Error(
+    `call implies ${impliedMovePct.toFixed(2)}%, reasoning says about 3%`,
+  );
+}
+if (CALL_PRICE_USD < 45_028 || CALL_PRICE_USD > 45_428) {
+  throw new Error("call must sit on the $45,028-$45,428 breakeven shelf");
 }
 
 const outPath = join(outDir, "entry.txt");
